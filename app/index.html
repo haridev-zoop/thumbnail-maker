@@ -291,7 +291,7 @@ function draw(){
   if (tag){
     const rf = '400 {s}px "Road Rage"', ts = fit(tag, rf, 128.3, 320, 64);
     ctx.font = rf.replace('{s}', ts); const tw = ctx.measureText(tag).width;
-    ctx.save(); ctx.translate(Math.max(150, 44 + tw/2), 360); ctx.rotate(-12.49*Math.PI/180);
+    ctx.save(); ctx.translate(Math.max(150, 44 + tw/2), 410); ctx.rotate(-12.49*Math.PI/180);
     outlined(tag, 0, 0, rf, ts, 5, SH_TAG, ts/128.3); ctx.restore();
   }
 }
