@@ -1,0 +1,4 @@
+# Background-removal model chunks (~55 MB). Recreate with scripts/fetch-model.sh
+app/bg/*
+!app/bg/resources.json
+node_modules/

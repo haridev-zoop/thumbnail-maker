@@ -1,0 +1,433 @@
+<title>Zoop Thumbnail Maker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@700&family=Reddit+Sans+Condensed:wght@800&family=Reddit+Sans:wght@400;500;600;700&family=Road+Rage&display=block" rel="stylesheet">
+<style>
+/* VOICE work: an internal production tool, quiet so the thumbnail is the loudest thing on screen
+   IDEA a print-shop proof stand: the live proof large on a neutral stage, a short job ticket beside it
+   PICTURE the thumbnail itself at full height, redrawn on every keystroke, photo draggable in place
+   COLOUR neutral stage and panel, ink black/white; the only colour is the template's own palette
+   TYPE Reddit Sans for the UI (sibling of the template's bar face); template faces render inside the canvas
+   LAYOUT laptop: stage left, 380px ticket right, download pinned at its foot; phone: proof, then ticket, sticky download */
+:root{color-scheme:light dark;--stage:light-dark(#e7e6e9,#0d0d0f);--panel:light-dark(#ffffff,#18181b);--field:light-dark(#f4f4f5,#232327);--line:light-dark(#e4e4e7,#2c2c31);--ink:light-dark(#111113,#f4f4f5);--muted:light-dark(#6b6b74,#a1a1aa);--btn:light-dark(#111113,#f4f4f5);--btn-ink:light-dark(#ffffff,#111113);--ok:light-dark(#0a7d45,#3ccf86);--warn:light-dark(#a15c00,#f0b25a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--ink);font:15px/1.45 "Reddit Sans",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 392px;grid-template-rows:minmax(0,1fr);height:100%}
+.stage{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:14px;padding:24px max(3vw,16px,env(safe-area-inset-left,0px)) 18px;min-height:0}
+.fit{container-type:size;width:100%;height:100%;display:grid;place-items:center}
+.frame{width:min(100cqw,calc(100cqh*0.83));aspect-ratio:996/1200;position:relative;border-radius:6px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.12),0 12px 32px -12px rgb(0 0 0/.35);background:#fb00ff}
+.frame canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.frame canvas.dragging{cursor:grabbing}
+.frame .busy{position:absolute;inset:auto 12px 12px auto;background:rgb(0 0 0/.72);color:#fff;font-size:13px;font-weight:600;padding:7px 11px;border-radius:999px;display:flex;gap:8px;align-items:center}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid rgb(255 255 255/.35);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.zoom{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);width:min(100%,420px)}
+.zoom input{flex:1}
+.zoom button{border:0;background:none;padding:6px 4px;color:var(--muted);font-weight:600;cursor:pointer}
+.zoom button:hover{color:var(--ink)}
+.panel{background:var(--panel);border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
+.head{display:flex;justify-content:space-between;align-items:baseline;padding:20px 24px 14px}
+.head h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.01em}
+.head span{font-size:13px;color:var(--muted)}
+.form{overflow-y:auto;padding:4px 24px 24px;display:grid;gap:22px;align-content:start}
+.group{display:grid;gap:8px}
+.lbl{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.lbl em{font-style:normal;font-weight:400;color:var(--muted)}
+.field{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 12px;font-size:16px;font-weight:500;text-transform:uppercase;outline:none}
+.field::placeholder{text-transform:none;color:var(--muted);font-weight:400}
+.field:focus{border-color:var(--ink);background:var(--panel)}
+.pair{display:grid;gap:6px}
+.pair .big{height:52px;font-size:19px;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.swatches{display:flex;gap:10px}
+.sw{width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.12);position:relative}
+.sw[aria-pressed=true]::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--ink)}
+.drop{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;border:1px dashed var(--line);border-radius:12px;padding:10px;cursor:pointer;background:var(--field)}
+.drop:hover,.drop.over{border-color:var(--ink)}
+.thumb{width:72px;height:72px;border-radius:8px;background:repeating-conic-gradient(light-dark(#e9e9ec,#2b2b30) 0 25%,light-dark(#fff,#1f1f23) 0 50%) 0 0/12px 12px;display:grid;place-items:center;overflow:hidden}
+.thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.drop b{display:block;font-size:14px;font-weight:600}
+.drop small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.status{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px;font-weight:500}
+.status.ok{color:var(--ok)}
+.status.warn{color:var(--warn)}
+.toggle{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);cursor:pointer;width:max-content}
+.toggle input{width:16px;height:16px;accent-color:var(--ink);margin:0}
+.foot{padding:14px 24px calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:grid;gap:8px}
+.dl{height:50px;border:0;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.dl:hover{opacity:.9}
+.dl:disabled{opacity:.5;cursor:default}
+.foot p{margin:0;font-size:13px;color:var(--muted);text-align:center}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.78);display:grid;place-items:center;padding:24px;z-index:9}
+.sheet figure{margin:0;display:grid;gap:12px;justify-items:center;max-height:100%}
+.sheet img{max-height:calc(100svh - 140px);max-width:100%;border-radius:6px}
+.sheet figcaption{color:#fff;font-size:14px;text-align:center}
+.sheet button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 18px;font-weight:600;cursor:pointer}
+input[type=range]{accent-color:var(--ink);height:28px}
+@media(max-width:860px){
+.app{grid-template-columns:1fr;height:auto}
+html,body{height:auto}
+.stage{height:auto;padding-top:16px;grid-template-rows:auto auto}
+.fit{height:min(66svh,calc((100vw - 32px)*1.205))}
+.panel{border-left:0;border-top:1px solid var(--line);height:auto;grid-template-rows:auto auto auto}
+.form{overflow:visible}
+.foot{position:sticky;bottom:0;background:var(--panel)}
+}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+
+<div class="app">
+  <main class="stage">
+    <div class="fit"><div class="frame" id="frame">
+      <canvas id="cv" width="1992" height="2400" aria-label="Thumbnail preview. Drag to move the photo."></canvas>
+      <div class="busy" id="busy" hidden><span class="spin"></span><span id="busyTxt">Cutting out</span></div>
+    </div></div>
+    <div class="zoom">
+      <span>Photo size</span>
+      <input type="range" id="zoom" min="40" max="180" value="100" aria-label="Photo size">
+      <button type="button" id="reset">Reset</button>
+    </div>
+  </main>
+
+  <aside class="panel">
+    <div class="head"><h1>Thumbnail maker</h1><span>Glitch style</span></div>
+
+    <form class="form" id="form" autocomplete="off">
+      <div class="group">
+        <div class="lbl">Photo <em>drag on the preview to move</em></div>
+        <label class="drop" id="drop">
+          <div class="thumb"><img id="thumbImg" alt=""></div>
+          <div>
+            <b id="dropTitle">Sample photo loaded</b>
+            <small id="dropSub">Drop your product photo here, or click to choose</small>
+            <div class="status" id="status" hidden></div>
+          </div>
+          <input type="file" id="file" accept="image/*" hidden>
+        </label>
+        <label class="toggle"><input type="checkbox" id="keepBg"> Keep the photo’s own background</label>
+      </div>
+
+      <div class="group">
+        <div class="lbl">Title</div>
+        <div class="pair">
+          <input class="field" id="t1" maxlength="22" placeholder="Small line, e.g. The sneaker" value="The sneaker">
+          <input class="field big" id="t2" maxlength="16" placeholder="Big line, e.g. Gamble" value="Gamble">
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">Sizes <em>bottom strip</em></div>
+        <input class="field" id="sizes" maxlength="28" placeholder="e.g. Size L–XL" value="Mixed styles &amp; sizes">
+        <div class="chips" data-for="sizes">
+          <button type="button" class="chip">Mixed styles &amp; sizes</button>
+          <button type="button" class="chip">Size S–M</button>
+          <button type="button" class="chip">Size M</button>
+          <button type="button" class="chip">Size L–XL</button>
+          <button type="button" class="chip">Free size</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">Extra tag <em>optional</em></div>
+        <input class="field" id="tag" maxlength="12" placeholder="e.g. New, ₹99, 7 PM" value="New">
+        <div class="chips" data-for="tag">
+          <button type="button" class="chip">New</button>
+          <button type="button" class="chip">Live 7 PM</button>
+          <button type="button" class="chip">Last drop</button>
+          <button type="button" class="chip">₹99</button>
+          <button type="button" class="chip" data-v="">None</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="lbl">Colour</div>
+        <div class="swatches" id="swatches"></div>
+      </div>
+    </form>
+
+    <div class="foot">
+      <button type="button" class="dl" id="dl">Download PNG</button>
+      <p>1992 × 2400 · ready for the app</p>
+    </div>
+  </aside>
+</div>
+
+<script>
+{
+const W = 996, H = 1200, K = 2;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+
+/* Palettes from the Figma "new iterations" board: bg colour, bright accent, bar gradient, glow */
+const PAL = {
+  pink:   {name:'Pink',   bg:'#fb00ff', acc:'#ff05ff', barA:'#ff05ff', barB:'#990399', glow:[216,98,255]},
+  orange: {name:'Orange', bg:'#f04b18', acc:'#ff611d', barA:'#ff611d', barB:'#9a2a08', glow:[255,150,92]},
+  blue:   {name:'Blue',   bg:'#243ef7', acc:'#2a44ff', barA:'#2a44ff', barB:'#121c86', glow:[112,140,255]},
+  purple: {name:'Purple', bg:'#7a00e5', acc:'#8800ff', barA:'#8800ff', barB:'#520099', glow:[186,110,255]}
+};
+
+/* Exact geometry of the "glitched" frame, in frame units */
+const PANEL = [-60, 346, 1183, 791];
+const ACC_BLOCKS = [[107,346,62,18],[583,346,249,18],[917,421,101,18],[-16,1028,62,18],[41,984,62,18]];
+const WHITE_PRE = [[133.77,259.84,58.32,18.03],[890,272,96.95,18.03]];
+const WHITE_POST = [[-55,257,96.95,18.03],[42,108,65,18],[-16,289,96.95,18.03],[949.78,229.67,53.45,18.03]];
+const BAR = [-30, 1072, 1040, 128];
+const BAR_PIX = [[874,1182],[720,1072],[24,1072],[90,1182],[107,1164]];
+const SH_TITLE = [[-0.952,1.147],[-1.915,2.294],[-2.867,3.441],[-3.819,4.587],[-4.782,5.734],[-5.734,6.881],[-6.686,8.028],[-10.322,12.616]];
+const SH_BAR = [[-0.584,0.704],[-1.176,1.408],[-1.76,2.112],[-2.344,2.816],[-2.936,3.52],[-3.52,4.224],[-4.104,4.928],[-6.336,7.744]];
+const SH_TAG = [[-0.972,1.171],[-1.955,2.341],[-2.926,3.512],[-3.898,4.682],[-4.881,5.853],[-5.853,7.023],[-6.824,8.194],[-10.535,12.876]];
+
+const S = {
+  pal: 'pink', keepBg: false,
+  cut: null, orig: null,          // canvases/bitmaps
+  base: null,                     // {x,y,w} placement before user zoom/offset
+  zoom: 1, dx: 0, dy: 0, ready: false
+};
+
+/* ---------- glow: blurred ellipse, plus-lighter (computed once per palette) ---------- */
+const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1/(1+0.3275911*x);
+  return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x)); };
+const glowCache = {};
+function glow(p){
+  if (glowCache[p]) return glowCache[p];
+  const gw = 341, gh = 213, c = document.createElement('canvas'); c.width = gw; c.height = gh;
+  const g = c.getContext('2d'), im = g.createImageData(gw, gh), [r,gr,b] = PAL[p].glow;
+  const sx = 1362/gw, sy = 849/gh, cx = 681, cy = 424.5, rx = 381*.88, ry = 124.5*.88, k = 150*Math.SQRT2;
+  for (let j = 0; j < gh; j++){ const y = j*sy - cy, fy = .5*(erf((y+ry)/k) - erf((y-ry)/k));
+    for (let i = 0; i < gw; i++){ const x = i*sx - cx, fx = .5*(erf((x+rx)/k) - erf((x-rx)/k)), o = (j*gw+i)*4;
+      im.data[o]=r; im.data[o+1]=gr; im.data[o+2]=b; im.data[o+3]=Math.round(255*.66*fx*fy*1.35); } }
+  g.putImageData(im, 0, 0); return glowCache[p] = c;
+}
+
+/* ---------- text with outline + stepped extrusion ---------- */
+function fit(text, font, size, maxW, minSize){
+  let s = size; ctx.font = `${font.replace('{s}', s)}`;
+  const w = ctx.measureText(text).width; if (w > maxW) s = Math.max(minSize, size*maxW/w);
+  return s;
+}
+function outlined(text, x, cy, fontTpl, size, stroke, shadows, scale = 1){
+  ctx.font = fontTpl.replace('{s}', size);
+  const m = ctx.measureText(text), asc = m.fontBoundingBoxAscent ?? size*.8, desc = m.fontBoundingBoxDescent ?? size*.2;
+  const y = cy + (asc - desc)/2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.lineWidth = stroke*2;
+  for (const [dx,dy] of [...shadows, [0,0]]){ ctx.strokeText(text, x+dx*scale, y+dy*scale); ctx.fillText(text, x+dx*scale, y+dy*scale); }
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x, y);
+}
+const rect = (r, c) => { ctx.fillStyle = c; ctx.fillRect(r[0], r[1], r[2], r[3]); };
+
+/* ---------- photo placement ---------- */
+function autoFit(img){
+  // fit the cut-out subject into the white panel, grounded just under the bottom strip
+  const box = {x:-40, y:300, w:1076, h:820};
+  const sc = Math.min(box.w/img.width, box.h/img.height);
+  const w = img.width*sc, h = img.height*sc;
+  return {x: 498 - w/2, y: 1104 - h, w};
+}
+function placed(){
+  const img = S.keepBg ? S.orig : S.cut; if (!img) return null;
+  const b = S.keepBg ? coverPanel(img) : S.base;
+  const w = b.w*S.zoom, h = w*img.height/img.width;
+  const cx = b.x + b.w/2 + S.dx, cy = b.y + (b.w*img.height/img.width)/2 + S.dy;
+  return {img, x: cx - w/2, y: cy - h/2, w, h};
+}
+function coverPanel(img){
+  const bw = 996, bh = 1137-346, sc = Math.max(bw/img.width, bh/img.height), w = img.width*sc, h = img.height*sc;
+  return {x: (996-w)/2, y: 346 + (bh-h)/2, w};
+}
+
+/* ---------- render ---------- */
+function v(id){ return $(id).value.trim().toUpperCase(); }
+function draw(){
+  if (!S.ready) return;
+  const P = PAL[S.pal];
+  ctx.setTransform(K,0,0,K,0,0); ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingQuality = 'high';
+  rect([0,0,W,H], P.bg);
+  WHITE_PRE.forEach(r => rect(r, '#fff'));
+  rect(PANEL, '#fff');
+
+  const ph = placed();
+  if (S.keepBg && ph){
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 346, 996, 791); ctx.clip();
+    ctx.drawImage(ph.img, ph.x, ph.y, ph.w, ph.h); ctx.restore();
+    ACC_BLOCKS.forEach(r => rect(r, P.acc));
+  } else {
+    ACC_BLOCKS.forEach(r => rect(r, P.acc));
+    if (ph) ctx.drawImage(ph.img, ph.x, ph.y, ph.w, ph.h);
+  }
+
+  WHITE_POST.forEach(r => rect(r, '#fff'));
+
+  // title block (kept above the photo and glitch bars so it always reads)
+  const t1 = v('t1'), t2 = v('t2');
+  const pix = '700 {s}px "Pixelify Sans"';
+  const s1 = t1 ? fit(t1, pix, 125.714, 860, 72) : 0, s2 = t2 ? fit(t2, pix, 180, 880, 96) : 0;
+  const h1 = s1*.83, h2 = s2*.83, top = 175 - (h1+h2)/2;
+  if (t1) outlined(t1, 507.5, top + h1/2, pix, s1, 5, SH_TITLE);
+  if (t2) outlined(t2, 507.5, top + h1 + h2/2, pix, s2, 5.5, SH_TITLE, s2/180);
+
+
+  // bottom strip
+  const g = ctx.createLinearGradient(BAR[0], 0, BAR[0]+BAR[2], 0); g.addColorStop(0, P.barA); g.addColorStop(1, P.barB);
+  rect(BAR, g);
+  BAR_PIX.forEach(([x,y]) => rect([x,y,17,18], '#fff'));
+  const sz = v('sizes');
+  if (sz){ const bf = '800 {s}px "Reddit Sans Condensed"'; outlined(sz, 498.5, 1136, bf, fit(sz, bf, 67.584, 880, 40), 4.5, SH_BAR); }
+
+  // glow over the title (plus-lighter)
+  ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(glow(S.pal), -183, -234, 1362, 849); ctx.globalCompositeOperation = 'source-over';
+
+  // extra tag sticker
+  const tag = v('tag');
+  if (tag){
+    const rf = '400 {s}px "Road Rage"', ts = fit(tag, rf, 128.3, 320, 64);
+    ctx.font = rf.replace('{s}', ts); const tw = ctx.measureText(tag).width;
+    ctx.save(); ctx.translate(Math.max(150, 44 + tw/2), 360); ctx.rotate(-12.49*Math.PI/180);
+    outlined(tag, 0, 0, rf, ts, 5, SH_TAG, ts/128.3); ctx.restore();
+  }
+}
+let raf = 0; const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+
+/* ---------- controls ---------- */
+const sw = $('swatches');
+sw.innerHTML = Object.entries(PAL).map(([k,p]) => `<button type="button" class="sw" style="--c:${p.bg}" data-k="${k}" aria-label="${p.name}" aria-pressed="${k===S.pal}"></button>`).join('');
+sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return;
+  S.pal = b.dataset.k; sw.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', x === b)); $('frame').style.background = PAL[S.pal].bg; redraw(); });
+
+function syncChips(){ document.querySelectorAll('.chips').forEach(c => { const val = $(c.dataset.for).value.trim().toUpperCase();
+  c.querySelectorAll('.chip').forEach(ch => ch.setAttribute('aria-pressed', (ch.dataset.v ?? ch.textContent).toUpperCase() === val)); }); }
+document.querySelectorAll('.chips').forEach(c => c.addEventListener('click', e => { const ch = e.target.closest('.chip'); if (!ch) return;
+  $(c.dataset.for).value = ch.dataset.v ?? ch.textContent; syncChips(); redraw(); }));
+$('form').addEventListener('input', () => { syncChips(); redraw(); });
+$('form').addEventListener('submit', e => e.preventDefault());
+$('zoom').addEventListener('input', e => { S.zoom = e.target.value/100; redraw(); });
+$('reset').addEventListener('click', () => { S.zoom = 1; S.dx = S.dy = 0; $('zoom').value = 100; redraw(); });
+$('keepBg').addEventListener('change', e => { S.keepBg = e.target.checked; S.zoom = 1; S.dx = S.dy = 0; $('zoom').value = 100; redraw(); });
+
+// drag the photo on the preview
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, dx:S.dx, dy:S.dy}; cv.setPointerCapture(e.pointerId); cv.classList.add('dragging'); });
+cv.addEventListener('pointermove', e => { if (!drag) return; const f = W/cv.clientWidth;
+  S.dx = drag.dx + (e.clientX-drag.x)*f; S.dy = drag.dy + (e.clientY-drag.y)*f; redraw(); });
+const end = () => { drag = null; cv.classList.remove('dragging'); };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+
+/* ---------- photo pipeline ---------- */
+function setStatus(kind, text){ const s = $('status'); s.hidden = !text; s.className = 'status ' + (kind||''); s.textContent = text || ''; }
+let working = false;
+function busy(text){ if (text && !working) return; $('busy').hidden = !text; if (text) $('busyTxt').textContent = text; }
+function toCanvas(src, maxEdge){
+  const sc = Math.min(1, maxEdge/Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = Math.round(src.width*sc); c.height = Math.round(src.height*sc);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+}
+function hasAlpha(c){ const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 3; i < d.length; i += 4*7) if (d[i] < 250) n++; return n > d.length/(4*7)*.02; }
+function trim(c){ // keep only the real subject: drop haze and stray islands, then crop
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+  const cs = Math.max(1, Math.ceil(Math.max(w, h)/400)), gw = Math.ceil(w/cs), gh = Math.ceil(h/cs);
+  const solid = new Uint8Array(gw*gh), lab = new Int32Array(gw*gh), area = [0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const o = (y*w+x)*4+3;
+    if (d[o] < 64) d[o] = 0; else if (d[o] > 140) solid[((y/cs)|0)*gw + ((x/cs)|0)] = 1; }
+  for (let i = 0; i < gw*gh; i++){ if (!solid[i] || lab[i]) continue; const id = area.length, st = [i]; let n = 0; lab[i] = id;
+    while (st.length){ const p = st.pop(), px = p % gw; n++;
+      for (const q of [px > 0 ? p-1 : -1, px < gw-1 ? p+1 : -1, p-gw, p+gw]) if (q >= 0 && q < gw*gh && solid[q] && !lab[q]){ lab[q] = id; st.push(q); } }
+    area.push(n); }
+  const big = Math.max(...area), keep = new Uint8Array(gw*gh);
+  let x0 = gw, y0 = gh, x1 = -1, y1 = -1;
+  for (let i = 0; i < gw*gh; i++) if (lab[i] && area[lab[i]] >= big*.03){ const gx = i % gw, gy = (i/gw)|0;
+    for (let yy = Math.max(0, gy-2); yy <= Math.min(gh-1, gy+2); yy++) for (let xx = Math.max(0, gx-2); xx <= Math.min(gw-1, gx+2); xx++) keep[yy*gw+xx] = 1;
+    if (gx < x0) x0 = gx; if (gx > x1) x1 = gx; if (gy < y0) y0 = gy; if (gy > y1) y1 = gy; }
+  if (x1 < 0) return c;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!keep[((y/cs)|0)*gw + ((x/cs)|0)]) d[(y*w+x)*4+3] = 0;
+  g.putImageData(im, 0, 0);
+  const X0 = Math.max(0, (x0-1)*cs), Y0 = Math.max(0, (y0-1)*cs), X1 = Math.min(w, (x1+2)*cs), Y1 = Math.min(h, (y1+2)*cs);
+  const o = document.createElement('canvas'); o.width = X1-X0; o.height = Y1-Y0;
+  o.getContext('2d').drawImage(c, -X0, -Y0); o.ox = X0; o.oy = Y0; return o;
+}
+function quickCut(src){ // fallback: flood-fill a plain background from the edges
+  const c = toCanvas(src, 1400), g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+  let r = 0, gg = 0, b = 0, n = 0; const edge = [];
+  for (let x = 0; x < w; x++){ edge.push(x, (h-1)*w+x); } for (let y = 0; y < h; y++){ edge.push(y*w, y*w+w-1); }
+  edge.forEach(p => { r += d[p*4]; gg += d[p*4+1]; b += d[p*4+2]; n++; }); r/=n; gg/=n; b/=n;
+  const seen = new Uint8Array(w*h), q = edge.slice(), tol = 46*46;
+  const near = p => { const dr = d[p*4]-r, dg = d[p*4+1]-gg, db = d[p*4+2]-b; return dr*dr+dg*dg+db*db < tol; };
+  while (q.length){ const p = q.pop(); if (seen[p] || !near(p)) continue; seen[p] = 1; d[p*4+3] = 0;
+    const x = p % w; if (x > 0) q.push(p-1); if (x < w-1) q.push(p+1); if (p >= w) q.push(p-w); if (p < w*h-w) q.push(p+w); }
+  g.putImageData(im, 0, 0); return c;
+}
+let bgLib = null;
+async function aiCut(blob){
+  bgLib ??= await import('./vendor/bg-removal.js');
+  const out = await bgLib.removeBackground(blob, { model:'small', publicPath: new URL('bg/', location.href).href,
+    progress: (key, cur, total) => { if (key.startsWith('fetch')) busy(`Loading cutter ${Math.round(100*cur/Math.max(total,1))}%`); else busy('Cutting out'); } });
+  return toCanvas(await createImageBitmap(out), 2400);
+}
+async function onFile(file){
+  if (!file || !file.type.startsWith('image/')) { setStatus('warn', 'That file isn’t an image. Try a JPG or PNG.'); return; }
+  $('dropTitle').textContent = file.name; $('dropSub').textContent = 'Click to replace';
+  setStatus('', 'Removing background…'); working = true; busy('Cutting out');
+  try {
+    const bmp = await createImageBitmap(file), orig = toCanvas(bmp, 2400);
+    $('thumbImg').src = orig.toDataURL('image/jpeg', .7);
+    let cut, how;
+    if (hasAlpha(orig)) { cut = orig; how = 'Transparent PNG, used as is'; }
+    else {
+      try { const blob = await new Promise(r => orig.toBlob(r, 'image/png')); cut = await aiCut(blob); how = 'Background removed'; }
+      catch (err) { console.warn('AI cut-out unavailable, using quick cut', err); cut = quickCut(orig); how = 'Quick cut-out used (best on plain backgrounds)'; }
+    }
+    cut = trim(cut);
+    Object.assign(S, {orig, cut, base: autoFit(cut), zoom:1, dx:0, dy:0}); $('zoom').value = 100;
+    $('thumbImg').src = cut.toDataURL('image/png');
+    setStatus(how.startsWith('Quick') ? 'warn' : 'ok', how);
+  } catch (err) { console.error(err); setStatus('warn', 'Couldn’t read that photo. Try another one.'); }
+  working = false; busy(''); redraw();
+}
+$('file').addEventListener('change', e => onFile(e.target.files[0]));
+const drop = $('drop');
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => onFile(e.dataTransfer.files[0]));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); });
+
+/* ---------- export ---------- */
+let saver = null;
+window.claude?.use?.('downloads').then(d => saver = d).catch(() => {});
+function fname(){ const s = [v('t1'), v('t2')].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return (s || 'thumbnail') + '.png'; }
+function sheet(url){
+  const el = document.createElement('div'); el.className = 'sheet';
+  el.innerHTML = `<figure><img alt="Finished thumbnail"><figcaption>Right-click or press and hold the image to save it.</figcaption><button type="button">Done</button></figure>`;
+  el.querySelector('img').src = url; el.addEventListener('click', e => { if (e.target === el || e.target.tagName === 'BUTTON') el.remove(); });
+  document.body.append(el);
+}
+$('dl').addEventListener('click', async () => {
+  draw(); const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  if (saver){ try { await saver.save({filename: fname(), data: blob}); return; }
+    catch (e) { if (e?.code === 'declined' || e?.code === 'rate_limited') return; } }
+  sheet(URL.createObjectURL(blob));
+});
+
+/* ---------- boot: fonts, then the sample from the Figma frame ---------- */
+(async () => {
+  try { await Promise.all(['700 100px "Pixelify Sans"','800 60px "Reddit Sans Condensed"','400 100px "Road Rage"'].map(f => document.fonts.load(f))); } catch {}
+  const img = new Image(); img.src = 'assets/sample-shoes.webp';
+  try { await img.decode(); const c = toCanvas(img, 2400);
+    S.cut = trim(c); S.orig = c;
+    // sample placement taken from the Figma frame (image 2501), measured on the trimmed subject
+    const sc = 1428/1200; S.base = {x: -200 + (S.cut.ox||0)*sc, y: -132 + (S.cut.oy||0)*sc, w: S.cut.width*sc};
+    $('thumbImg').src = img.src;
+  } catch { setStatus('warn', 'Sample photo didn’t load. Drop your own photo to start.'); }
+  S.ready = true; syncChips(); draw();
+})();
+}
+</script>
