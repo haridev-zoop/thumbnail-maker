@@ -42,8 +42,6 @@ button,input{font:inherit;color:inherit}
 .field{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 12px;font-size:16px;font-weight:500;text-transform:uppercase;outline:none}
 .field::placeholder{text-transform:none;color:var(--muted);font-weight:400}
 .field:focus{border-color:var(--ink);background:var(--panel)}
-.pair{display:grid;gap:6px}
-.pair .big{height:52px;font-size:19px;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .chip:hover{border-color:var(--muted)}
@@ -117,11 +115,8 @@ html,body{height:auto}
       </div>
 
       <div class="group">
-        <div class="lbl">Title</div>
-        <div class="pair">
-          <input class="field" id="t1" maxlength="22" placeholder="Small line, e.g. The sneaker" value="The sneaker">
-          <input class="field big" id="t2" maxlength="16" placeholder="Big line, e.g. Gamble" value="Gamble">
-        </div>
+        <div class="lbl">Title <em>we balance the lines for you</em></div>
+        <input class="field" id="title" maxlength="40" placeholder="e.g. The sneaker gamble" value="The sneaker gamble">
       </div>
 
       <div class="group">
@@ -225,6 +220,35 @@ function outlined(text, x, cy, fontTpl, size, stroke, shadows, scale = 1){
 }
 const rect = (r, c) => { ctx.fillStyle = c; ctx.fillRect(r[0], r[1], r[2], r[3]); };
 
+/* ---------- title: one sentence in, balanced lines out ----------
+   Tries one line and every two-line split. Each split sizes its lines so their widths match
+   (the shorter line gets bigger, like GAMBLE under THE SNEAKER), caps the size ratio at 1.5,
+   then scales the pair to fill the title band (880 wide, 262 tall). Best fill with the least
+   width mismatch wins; a big last line gets a small bonus. */
+const TW = 880, TH = 262, SMAX = 200, LH = .83;
+let titleCache = {k: null, v: []};
+function layoutTitle(text){
+  if (titleCache.k === text) return titleCache.v;
+  const words = text.split(/\s+/).filter(Boolean); if (!words.length) return titleCache = {k: text, v: []}, [];
+  ctx.font = '700 100px "Pixelify Sans"'; const per = t => ctx.measureText(t).width/100;
+  const cands = [[words.join(' ')]];
+  for (let k = 1; k < words.length; k++) cands.push([words.slice(0, k).join(' '), words.slice(k).join(' ')]);
+  let best = null;
+  for (const c of cands){
+    const w = c.map(per);
+    let s = c.length === 1 ? [TW/w[0]] : (() => { const wt = TH/(LH*(1/w[0] + 1/w[1])); return [wt/w[0], wt/w[1]]; })();
+    if (s.length === 2){ const [a, b] = s, r = Math.max(a, b)/Math.min(a, b);
+      if (r > 1.5) s = a > b ? [b*1.5, b] : [a, a*1.5]; }
+    const f = Math.min(...s.map((x, i) => TW/(x*w[i])), TH/(LH*s.reduce((p, x) => p + x, 0)), ...s.map(x => SMAX/x));
+    s = s.map(x => x*f);
+    const W = s.map((x, i) => x*w[i]), mis = 1 - Math.min(...W)/Math.max(...W);
+    const fill = (Math.max(...W)/TW) * (LH*s.reduce((p, x) => p + x, 0)/TH);
+    const score = fill - .9*mis + (s.length === 2 && s[1] >= s[0] ? .04 : 0);
+    if (!best || score > best.score) best = {score, v: c.map((t, i) => ({t, s: s[i]}))};
+  }
+  titleCache = {k: text, v: best.v}; return best.v;
+}
+
 /* ---------- photo placement ---------- */
 function autoFit(img){
   // fit the cut-out subject into the white panel, grounded just under the bottom strip
@@ -268,12 +292,9 @@ function draw(){
   WHITE_POST.forEach(r => rect(r, '#fff'));
 
   // title block (kept above the photo and glitch bars so it always reads)
-  const t1 = v('t1'), t2 = v('t2');
-  const pix = '700 {s}px "Pixelify Sans"';
-  const s1 = t1 ? fit(t1, pix, 125.714, 860, 72) : 0, s2 = t2 ? fit(t2, pix, 180, 880, 96) : 0;
-  const h1 = s1*.83, h2 = s2*.83, top = 175 - (h1+h2)/2;
-  if (t1) outlined(t1, 507.5, top + h1/2, pix, s1, 5, SH_TITLE);
-  if (t2) outlined(t2, 507.5, top + h1 + h2/2, pix, s2, 5.5, SH_TITLE, s2/180);
+  const pix = '700 {s}px "Pixelify Sans"', lines = layoutTitle(v('title'));
+  let y = 175 - lines.reduce((a, l) => a + l.s*.83, 0)/2;
+  for (const l of lines){ const h = l.s*.83; outlined(l.t, 507.5, y + h/2, pix, l.s, 4 + l.s/120, SH_TITLE, Math.min(1.15, Math.max(.7, l.s/150))); y += h; }
 
 
   // bottom strip
@@ -403,7 +424,7 @@ window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.fi
 /* ---------- export ---------- */
 let saver = null;
 window.claude?.use?.('downloads').then(d => saver = d).catch(() => {});
-function fname(){ const s = [v('t1'), v('t2')].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return (s || 'thumbnail') + '.png'; }
+function fname(){ const s = v('title').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return (s || 'thumbnail') + '.png'; }
 function sheet(url){
   const el = document.createElement('div'); el.className = 'sheet';
   el.innerHTML = `<figure><img alt="Finished thumbnail"><figcaption>Right-click or press and hold the image to save it.</figcaption><button type="button">Done</button></figure>`;
