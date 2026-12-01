@@ -517,7 +517,7 @@ let raf = 0; const redraw = () => { cancelAnimationFrame(raf); raf = requestAnim
 /* =============== peel-off sticker =============== */
 function peelPos(){ const d = st().peel; return [S.peel.x ?? d[0], S.peel.y ?? d[1]]; }
 function peelSticker(c, p){
-  const [x, y] = peelPos(), r = p.size, a = 38*RAD, d0 = r*.62;
+  const [x, y] = peelPos(), r = p.size, a = 38*RAD, d0 = r*.8;
   const dx = Math.cos(a), dy = Math.sin(a);                       // fold line: points where (p·d) = d0
   c.save(); c.translate(x, y); c.rotate(-10*RAD);
   const face = () => { c.beginPath(); c.arc(0, 0, r, 0, 7); };
@@ -529,7 +529,7 @@ function peelSticker(c, p){
   const gl = c.createLinearGradient(-r, -r, r, r); gl.addColorStop(0, 'rgba(255,255,255,.30)'); gl.addColorStop(.45, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.10)');
   face(); c.fillStyle = gl; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(0,0,0,.14)'; face(); c.stroke();
   const dark = ['#111111', '#2457ff', '#ff3d8b'].includes(p.color), tpl = '400 {s}px "Bowlby One SC"';
-  fancy(c, p.text, -dx*r*.17, -dy*r*.17, {font: tpl, size: fitSize(c, p.text, tpl, r*.56, r*1.12, r*.2), color: dark ? '#fff' : '#111'});
+  fancy(c, p.text, -dx*r*.07, -dy*r*.07, {font: tpl, size: fitSize(c, p.text, tpl, r*.58, r*1.32, r*.2), color: dark ? '#fff' : '#111'});
   // shade on the face right next to the lifted edge
   const sh = c.createLinearGradient(dx*(d0 - r*.32), dy*(d0 - r*.32), dx*d0, dy*d0); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.22)');
   face(); c.fillStyle = sh; c.fill();
