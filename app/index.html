@@ -299,9 +299,9 @@ function groupLayout(area, imgs){
   const pos = [...Array(n).keys()].sort((p, q) => Math.abs(p - mid) - Math.abs(q - mid) || p - q); // pos[k] = slot of item k
   const slotOf = []; pos.forEach((slot, k) => slotOf[k] = slot);
   const order = [...Array(n).keys()].sort((p, q) => slotOf[p] - slotOf[q]);           // items left to right
-  const ov = n > 1 ? .2 : 0, size = k => 1 - .12*Math.min(1, Math.abs(slotOf[k] - mid)/Math.max(1, mid));
+  const ov = n > 1 ? .28 : 0, size = k => 1 - .12*Math.min(1, Math.abs(slotOf[k] - mid)/Math.max(1, mid));
   const rowW = hh => order.reduce((t, k, i) => t + hh*size(k)*ar[k]*(i ? 1 - ov : 1), 0);
-  const hgt = Math.min(area.h, area.w/rowW(1));
+  const hgt = Math.min(area.h, area.w*(area.bottom && n > 1 ? 1.14 : 1)/rowW(1));
   let x = area.x + (area.w - rowW(hgt))/2; const out = [];
   order.forEach((k, i) => { const h = hgt*size(k), w = h*ar[k]; if (i) x -= w*ov;
     out[k] = {cx: x + w/2, cy: area.bottom ? area.y + area.h - h/2 : area.y + area.h/2 + (hgt - h)/2, w, rot: n === 1 || slotOf[k] === mid ? 0 : (slotOf[k] < mid ? -5 : 5)}; x += w; });
@@ -661,7 +661,7 @@ async function aiCut(blob){
 function busy(t){ if (t && !working) return; $('busy').hidden = !t; if (t) $('busyTxt').textContent = t; }
 async function addFiles(list){
   let files = [...list].filter(f => f.type.startsWith('image/')); if (!files.length) return;
-  if (S.sample){ S.items = []; S.sample = false; }
+  S.sample = false; // photos already on the canvas (sample ones included) stay; new ones are added beside them
   files = files.slice(0, Math.max(0, MAXI - S.items.length)); if (!files.length) return;
   const pending = files.map(f => ({id: ++uid, file: f, img: null}));
   S.items.push(...pending); renderItems();
