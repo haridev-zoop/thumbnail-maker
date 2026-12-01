@@ -45,6 +45,13 @@ wraps an uploaded object, what flexes, what stays fixed, how edge cases resolve.
   say how close you got and what's left. Don't silently approximate.
 - In your summary, list which annotations you implemented, so the designer can check them off.
 
+## Git: everything goes to `main`
+
+The owner wants a single branch. Commit and push directly to `main`; this is standing permission.
+Don't create feature branches, session branches or pull requests unless asked. If the session
+starts on another branch, move the work onto `main` (`git checkout main && git merge --ff-only <branch>`,
+or cherry-pick), push `main`, and delete the stray remote branch.
+
 ## Project
 
 See `README.md`. The whole app is `app/index.html` (vanilla, no build step). Background removal
