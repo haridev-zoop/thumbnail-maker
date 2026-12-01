@@ -41,6 +41,7 @@ button,input,select{font:inherit;color:inherit}
 .group{display:grid;gap:7px}
 .lbl{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
 .lbl em{font-style:normal;font-weight:400;color:var(--muted)}
+.lbl em.opt{opacity:.55}
 .field{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:0 12px;font-size:16px;font-weight:500;outline:none}
 .field.caps{text-transform:uppercase}
 .field::placeholder{text-transform:none;color:var(--muted);font-weight:400}
@@ -66,17 +67,20 @@ button,input,select{font:inherit;color:inherit}
 .swatches{display:flex;gap:10px}
 .sw{width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14);position:relative}
 .sw[aria-pressed=true]::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--ink)}
-.drop{display:flex;gap:12px;align-items:center;border:1px dashed var(--line);border-radius:12px;padding:12px;cursor:pointer;background:var(--field)}
-.drop:hover,.drop.over{border-color:var(--ink)}
-.drop .plus{width:40px;height:40px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-size:22px;flex:none;border:1px solid var(--line)}
-.drop b{display:block;font-size:14px;font-weight:600}
-.drop small{display:block;font-size:13px;color:var(--muted)}
-.items{display:flex;flex-wrap:wrap;gap:8px}
-.item{position:relative;width:58px;height:58px;border-radius:10px;border:1px solid var(--line);background:repeating-conic-gradient(light-dark(#ececef,#2b2b30) 0 25%,light-dark(#fff,#1f1f23) 0 50%) 0 0/10px 10px;cursor:pointer;padding:3px;display:grid;place-items:center}
-.item img{max-width:100%;max-height:100%;object-fit:contain}
-.item[aria-pressed=true]{border:2px solid var(--ink)}
+.drop{display:flex;justify-content:center;align-items:center;gap:8px;height:64px;border:1.5px dashed color-mix(in srgb,var(--muted) 55%,transparent);border-radius:12px;cursor:pointer;font-size:14px;color:var(--muted);transition:border-color .15s,color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--ink);color:var(--ink)}
+.drop.over{background:var(--field)}
+.drop b{font-weight:600;color:var(--ink)}
+.items{display:flex;flex-wrap:wrap;gap:10px}
+.items:empty{display:none}
+.item{position:relative;width:64px;height:64px}
+.item .tb{width:100%;height:100%;border-radius:12px;border:1px solid var(--line);background:var(--field);padding:5px;cursor:pointer;display:grid;place-items:center;overflow:hidden}
+.item img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.item .tb[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .item .spin{border-color:rgb(0 0 0/.15);border-top-color:var(--ink);width:18px;height:18px}
-.item .n{position:absolute;left:-6px;top:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--ink);color:var(--panel);font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.item .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .12s;padding:0;box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.item:hover .x,.item:focus-within .x{opacity:1}
+@media(hover:none){.item .x{opacity:1}}
 .tools{display:grid;gap:10px;padding:12px;border-radius:12px;background:var(--field)}
 .slider{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
@@ -138,8 +142,7 @@ html,body{height:auto}
       <section class="sec">
         <h2>Products <em id="itemCount"></em></h2>
         <label class="drop" id="drop">
-          <span class="plus">+</span>
-          <span><b>Add photos</b><small>One group shot, or up to 6 single products. Backgrounds are removed for you.</small></span>
+          <span>Drop photos or <b>browse</b></span>
           <input type="file" id="file" accept="image/*" multiple hidden>
         </label>
         <div class="items" id="items"></div>
@@ -159,7 +162,7 @@ html,body{height:auto}
       <section class="sec">
         <h2>Text</h2>
         <div class="group">
-          <div class="lbl">Title <em>we balance the lines for you</em></div>
+          <div class="lbl">Title</div>
           <input class="field caps" id="title" maxlength="40" placeholder="e.g. The sneaker gamble">
         </div>
         <div class="group">
@@ -167,7 +170,7 @@ html,body{height:auto}
           <input class="field caps" id="sizes" maxlength="28" placeholder="e.g. Size L–XL">
         </div>
         <div class="group">
-          <div class="lbl">Tag <em>optional</em></div>
+          <div class="lbl">Tag <em class="opt">*optional</em></div>
           <input class="field caps" id="tag" maxlength="12" placeholder="e.g. New, ₹99, 7 PM. Leave empty to hide">
         </div>
       </section>
@@ -681,11 +684,15 @@ async function addFiles(list){
 /* =============== products UI =============== */
 function renderItems(){
   const box = $('items'); box.innerHTML = '';
-  S.items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.setAttribute('aria-pressed', i === S.sel); b.setAttribute('aria-label', `Product ${i + 1}`);
+  S.items.forEach((it, i) => { const wrap = document.createElement('div'); wrap.className = 'item';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.setAttribute('aria-pressed', i === S.sel); b.setAttribute('aria-label', `Select product ${i + 1}`);
     if (it.img){ const im = document.createElement('img'); im.alt = ''; im.src = it.thumb; b.append(im); } else { const sp = document.createElement('span'); sp.className = 'spin'; b.append(sp); }
-    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1; b.append(n);
-    b.addEventListener('click', () => { S.sel = S.sel === i ? -1 : i; renderItems(); drawOverlay(); }); box.append(b); });
-  $('itemCount').textContent = S.sample ? 'sample photos' : `${S.items.length} of ${MAXI}`;
+    b.addEventListener('click', () => { S.sel = S.sel === i ? -1 : i; renderItems(); drawOverlay(); });
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', `Remove product ${i + 1}`);
+    x.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    x.addEventListener('click', () => { if (!it.img) return; S.items.splice(S.items.indexOf(it), 1); S.sel = -1; if (!S.items.length) loadSample(); else { renderItems(); redraw(); } });
+    if (!it.img) x.hidden = true; wrap.append(b, x); box.append(wrap); });
+  $('itemCount').textContent = S.sample ? '' : `${S.items.length} of ${MAXI}`;
   syncTools();
 }
 function syncTools(){
